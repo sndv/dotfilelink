@@ -140,9 +140,9 @@ def file_checksum(path: str) -> str:
     return file_hash.hexdigest()
 
 
-def content_checksum(content: str) -> str:
+def content_checksum(content: bytes) -> str:
     file_hash = hashlib.blake2b()
-    file_hash.update(content.encode("utf-8"))
+    file_hash.update(content)
     return file_hash.hexdigest()
 
 
@@ -243,7 +243,7 @@ class Action:
     def _file_diff(self, src_path: str, dest_path: str) -> str | None:
         if not self.show_diff:
             return None
-        with open(src_path) as fd:
+        with open(src_path, "rb") as fd:
             src_content = fd.read()
         return self._file_content_diff(src_path, src_content, dest_path)
 
@@ -270,15 +270,19 @@ class Action:
         Print.warning("No diff between file and directory: not yet implemented")
         return None
 
-    def _file_content_diff(self, src_name: str, src_content: str, dest_path: str) -> str | None:
+    def _file_content_diff(self, src_name: str, src_content: bytes, dest_path: str) -> str | None:
         if not self.show_diff:
             return None
         Print.vv(f"Generating diff between {src_name!r} and {dest_path!r}.")
-        src_lines = src_content.splitlines(keepends=True)
-        dest_lines = []
+        dest_content = b""
         if os.path.exists(dest_path):
-            with open(dest_path) as fd:
-                dest_lines = fd.read().splitlines(keepends=True)
+            with open(dest_path, "rb") as fd:
+                dest_content = fd.read()
+        try:
+            src_lines = src_content.decode("utf-8").splitlines(keepends=True)
+            dest_lines = dest_content.decode("utf-8").splitlines(keepends=True)
+        except UnicodeDecodeError:
+            return f"Binary files {dest_path} and {src_name} differ\n"
         return self._lines_diff(dest_lines, src_lines, dest_path, src_name)
 
     @staticmethod
@@ -319,11 +323,11 @@ class Action:
                 f"Failed to rename file {path!r} to {backup_file_name!r}: {err!s}"
             ) from err
 
-    def _get_from_url(self, url: str) -> str:
+    def _get_from_url(self, url: str) -> bytes:
         resp = requests.get(url)
         if resp.status_code != 200:
             raise self.ActionError(f"GET request failed (got {resp.status_code}) for: {url!r}")
-        return resp.text
+        return resp.content
 
 
 class CreateAction(Action):
@@ -484,7 +488,7 @@ class CreateAction(Action):
             elif self._parsed_args[self.Args.TYPE] == self.TypeArg.COPY:
                 if os.path.isdir(source):
                     raise self.CreateActionError(f"Copy of directory not yet supported: {source}")
-                with open(source) as fh:
+                with open(source, "rb") as fh:
                     source_content = fh.read()
                 result, diff = self._execute_for_copy(source, source_content, dest_path)
             else:
@@ -547,12 +551,12 @@ class CreateAction(Action):
                 f"Failed to create link {source_path!r} -> {dest_path!r}: {err!s}"
             ) from err
 
-    def _create_copy(self, source_name: str, source_content: str, dest_path: str) -> None:
+    def _create_copy(self, source_name: str, source_content: bytes, dest_path: str) -> None:
         Print.v("Creating new copy...")
         if self.dry_run:
             return
         try:
-            with open(dest_path, "w") as fh:
+            with open(dest_path, "wb") as fh:
                 fh.write(source_content)
         except OSError as err:
             raise self.CreateActionError(
@@ -589,7 +593,7 @@ class CreateAction(Action):
         self._unlink(dest_path)
         self._create_link(source_path, dest_path)
 
-    def _replace_link(self, source_name: str, source_content: str, dest_path: str) -> None:
+    def _replace_link(self, source_name: str, source_content: bytes, dest_path: str) -> None:
         if not self._can_replace():
             raise self.CreateActionError(
                 f"Can't create copy, destination exists as link: {dest_path!r}"
@@ -653,7 +657,7 @@ class CreateAction(Action):
         return self.Result.NEW_LINK_CREATED, diff
 
     def _execute_for_copy(
-        self, source_name: str, source_content: str, dest_path: str
+        self, source_name: str, source_content: bytes, dest_path: str
     ) -> tuple[Result, str | None]:
         if os.path.exists(dest_path):
             if os.path.islink(dest_path):
