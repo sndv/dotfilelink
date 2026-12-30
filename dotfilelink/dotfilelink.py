@@ -709,7 +709,7 @@ class CreateAction(Action):
                     f"name: {self._parsed_args[self.Args.DEST]!r}"
                 )
             dest_dir_pattern = os.path.dirname(expanded_path)
-            dest_dir_list = glob.glob(dest_dir_pattern)
+            dest_dir_list = glob.glob(dest_dir_pattern, root_dir=self.local_dir)
             if len(dest_dir_list) == 0:
                 raise self.CreateActionError(
                     f"No directory matched glob pattern: {dest_dir_pattern!r} "
@@ -719,7 +719,7 @@ class CreateAction(Action):
                 raise self.CreateActionError(
                     "Multiple matches for"
                     f" {self.Args.DEST_TYPE}='{self.DestTypeArg.GLOB_SINGLE}':"
-                    " {dest_dir_list!r} (dest: {self._parsed_args[self.Args.DEST]!r})"
+                    f" {dest_dir_list!r} (dest: {self._parsed_args[self.Args.DEST]!r})"
                 )
             dest_path = os.path.join(dest_dir_list[0], os.path.basename(expanded_path))
             return self._absolute_path(dest_path)
