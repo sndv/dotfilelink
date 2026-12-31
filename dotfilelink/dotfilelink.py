@@ -713,7 +713,7 @@ class CreateAction(Action):
                     f"name: {self._parsed_args[self.Args.DEST]!r}"
                 )
             dest_dir_pattern = os.path.dirname(expanded_path)
-            dest_dir_list = glob.glob(dest_dir_pattern)
+            dest_dir_list = glob.glob(dest_dir_pattern, root_dir=self.local_dir)
             if len(dest_dir_list) == 0:
                 raise self.CreateActionError(
                     f"No directory matched glob pattern: {dest_dir_pattern!r} "
