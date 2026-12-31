@@ -723,7 +723,7 @@ class CreateAction(Action):
                 raise self.CreateActionError(
                     "Multiple matches for"
                     f" {self.Args.DEST_TYPE}='{self.DestTypeArg.GLOB_SINGLE}':"
-                    " {dest_dir_list!r} (dest: {self._parsed_args[self.Args.DEST]!r})"
+                    f" {dest_dir_list!r} (dest: {self._parsed_args[self.Args.DEST]!r})"
                 )
             dest_path = os.path.join(dest_dir_list[0], os.path.basename(expanded_path))
             return self._absolute_path(dest_path)
